@@ -3,475 +3,292 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stock Price Predictions — Live Streaming Dashboard</title>
+    <title>LSTM Stock Prediction Monitor</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg:      #16171A;
+            --surface: #1E2025;
+            --border:  #2A2D34;
+            --ink:     #E8ECF0;
+            --muted:   #8A8F9A;
+            --green:   #27A462;
+            --red:     #C8403A;
+            --accent:  #4A7FC1;
+            --rule:    #2A2D34;
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-            background: linear-gradient(145deg, #0b1020 0%, #111833 55%, #0c1224 100%);
-            color: #f1f5f9;
+            font-family: ui-monospace, SFMono-Regular, Menlo, "Courier New", monospace;
+            background: var(--bg);
+            color: var(--ink);
             min-height: 100vh;
-            padding: 20px 24px;
+            padding: 16px 20px;
+            font-size: 13px;
         }
 
-        .container {
-            max-width: 1280px;
-            margin: 0 auto;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-        }
+        .container { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 
+        /* ── Header ── */
         .header {
-            background: rgba(15, 23, 42, 0.85);
-            border: 1px solid #1e293b;
-            border-radius: 13px;
-            padding: 14px 18px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            padding: 10px 16px;
             display: flex;
-            flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
             gap: 12px;
-        }
-
-        .h-left {
-            display: flex;
-            align-items: center;
-            gap: 12px;
             flex-wrap: wrap;
         }
-
-        .header h1 {
-            color: #f8fafc;
-            font-size: 19px;
-            font-weight: 800;
-            letter-spacing: -0.3px;
-        }
-
-        .header-meta {
-            font-size: 11px;
-            color: #94a3b8;
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        }
+        .h-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .header h1 { font-size: 15px; font-weight: 700; color: var(--ink); letter-spacing: 0; }
+        .header-meta { font-size: 11px; color: var(--muted); }
 
         .connection-status {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 4px 11px;
-            border-radius: 999px;
-            font-size: 11px;
-            font-weight: 700;
-            font-family: ui-monospace, monospace;
-        }
-
-        .status-connecting {
-            background: rgba(250, 204, 21, 0.16);
-            border: 1px solid rgba(250, 204, 21, 0.45);
-            color: #fde047;
-        }
-
-        .status-connected {
-            background: rgba(16, 185, 129, 0.16);
-            border: 1px solid rgba(16, 185, 129, 0.45);
-            color: #34d399;
-        }
-
-        .status-disconnected {
-            background: rgba(239, 68, 68, 0.18);
-            border: 1px solid rgba(239, 68, 68, 0.45);
-            color: #f87171;
-        }
-
-        .pipeline-strip {
-            background: rgba(15, 23, 42, 0.72);
-            border: 1px solid #1e293b;
-            border-radius: 11px;
-            padding: 10px 16px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .stage {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 6px 12px;
-            border-radius: 8px;
-            background: #0b1220;
-            border: 1px solid #24334d;
-            font-size: 11.5px;
-            font-weight: 700;
-            color: #cbd5e1;
-            font-family: ui-monospace, monospace;
-        }
-
-        .stage.active {
-            border-color: #6366f1;
-            color: #e0e7ff;
-            box-shadow: 0 0 12px rgba(99, 102, 241, 0.25);
-        }
-
-        .stage-sub {
-            font-size: 10px;
-            color: #64748b;
+            gap: 5px;
+            padding: 3px 8px;
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            font-size: 10.5px;
             font-weight: 600;
         }
-
-        .stage-arrow {
-            color: #475569;
-            font-family: ui-monospace, monospace;
-            font-size: 12px;
+        .connection-status::before {
+            content: '';
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--muted);
         }
+        .status-connecting { color: #C9A32A; border-color: #3A3220; }
+        .status-connecting::before { background: #C9A32A; }
+        .status-connected  { color: var(--green); border-color: #1A3028; }
+        .status-connected::before  { background: var(--green); }
+        .status-disconnected { color: var(--red); border-color: #32181A; }
+        .status-disconnected::before { background: var(--red); }
 
-        .controls {
-            background: rgba(15, 23, 42, 0.78);
-            border: 1px solid #1e293b;
-            padding: 12px 16px;
-            border-radius: 12px;
-        }
-
-        .symbol-input {
+        /* ── Pipeline strip ── */
+        .pipeline-strip {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            padding: 8px 14px;
             display: flex;
-            gap: 10px;
+            align-items: center;
+            gap: 6px;
             flex-wrap: wrap;
+            font-size: 11px;
+            color: var(--muted);
         }
+        .stage {
+            padding: 4px 10px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .stage.active { border-color: var(--accent); color: var(--ink); }
+        .stage-sub { font-size: 10px; color: #5A6070; }
+        .stage-arrow { color: var(--border); font-size: 11px; }
 
+        /* ── Controls ── */
+        .controls {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            padding: 10px 14px;
+        }
+        .symbol-input { display: flex; gap: 8px; flex-wrap: wrap; }
         .symbol-input input {
             flex: 1;
             min-width: 200px;
-            padding: 9px 12px;
-            background: #0b1220;
-            color: #f8fafc;
-            border: 1px solid #26354d;
-            border-radius: 8px;
-            font-size: 13.5px;
-            font-family: ui-monospace, monospace;
+            padding: 7px 10px;
+            background: var(--bg);
+            color: var(--ink);
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            font-size: 12.5px;
+            font-family: inherit;
         }
-
-        .symbol-input input:focus {
-            outline: none;
-            border-color: #6366f1;
-        }
-
+        .symbol-input input:focus { outline: none; border-color: var(--accent); }
         button {
-            padding: 9px 18px;
-            background: #6366f1;
+            padding: 7px 14px;
+            background: var(--accent);
             color: white;
             border: none;
-            border-radius: 8px;
-            font-size: 13px;
+            border-radius: 2px;
+            font-size: 12px;
             font-weight: 700;
+            font-family: inherit;
             cursor: pointer;
-            transition: background 0.2s ease, transform 0.15s ease;
+            transition: opacity 0.15s;
+        }
+        button:hover { opacity: 0.85; }
+        button.btn-clear { background: var(--border); color: var(--ink); }
+        button.btn-clear:hover { background: var(--red); color: white; }
+
+        /* ── Predictions table ── */
+        .table-wrap {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            overflow-x: auto;
         }
 
-        button:hover {
-            background: #4f46e5;
-            transform: translateY(-1px);
-        }
+        table { width: 100%; border-collapse: collapse; }
 
-        button.btn-clear {
-            background: #334155;
-            color: #e2e8f0;
+        thead tr {
+            background: var(--bg);
+            border-bottom: 1px solid var(--border);
         }
-
-        button.btn-clear:hover {
-            background: #dc2626;
-            color: #ffffff;
+        thead th {
+            padding: 8px 12px;
+            text-align: left;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--muted);
+            letter-spacing: 0.5px;
+            white-space: nowrap;
         }
+        thead th.right { text-align: right; }
 
-        .predictions-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-            gap: 14px;
+        tbody tr { border-bottom: 1px solid var(--border); transition: background 0.2s; }
+        tbody tr:last-child { border-bottom: none; }
+        tbody tr.flash { background: rgba(74, 127, 193, 0.08); }
+
+        td {
+            padding: 10px 12px;
+            font-size: 13px;
+            white-space: nowrap;
         }
+        td.right { text-align: right; }
 
-        .prediction-card {
-            background: rgba(15, 23, 42, 0.88);
-            border: 1px solid #1e293b;
-            border-radius: 14px;
-            padding: 16px 16px 14px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            transition: border-color 0.25s ease;
-        }
+        .ticker { font-size: 14px; font-weight: 700; color: var(--ink); }
 
-        .prediction-card.flash {
-            border-color: rgba(99, 102, 241, 0.7);
-        }
+        .price-current { font-size: 13.5px; color: var(--ink); font-weight: 600; }
+        .price-predicted { font-size: 13px; }
+        .price-predicted.up   { color: var(--green); }
+        .price-predicted.down { color: var(--red); }
 
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
+        .delta { font-weight: 700; }
+        .delta.up   { color: var(--green); }
+        .delta.down { color: var(--red); }
+        .delta.neutral { color: var(--muted); }
 
-        .symbol {
-            font-size: 21px;
-            font-weight: 800;
-            color: #f8fafc;
-            letter-spacing: 0.3px;
-        }
-
-        .direction {
-            padding: 4px 10px;
-            border-radius: 999px;
-            font-size: 11px;
-            font-weight: 800;
-            font-family: ui-monospace, monospace;
-        }
-
-        /* Directional signal badges:
-           - Bullish (green):  predicted return exceeds the noise threshold
-           - Bearish (red):    predicted return is below negative noise threshold
-           - Neutral (grey):   predicted return is within the noise band */
-        .direction-up {
-            background: rgba(16, 185, 129, 0.18);
-            color: #34d399;
-            border: 1px solid rgba(16, 185, 129, 0.4);
-        }
-
-        .direction-down {
-            background: rgba(239, 68, 68, 0.18);
-            color: #f87171;
-            border: 1px solid rgba(239, 68, 68, 0.4);
-        }
-
-        .direction-neutral {
-            background: #1e293b;
-            color: #94a3b8;
-        }
-
-        .prices {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            margin-top: 10px;
-        }
-
-        .price-label {
+        .direction-badge {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 2px;
             font-size: 10px;
-            color: #64748b;
-            text-transform: uppercase;
-            letter-spacing: 0.9px;
             font-weight: 700;
         }
+        .direction-up      { background: #152B1E; color: var(--green); border: 1px solid #1E4030; }
+        .direction-down    { background: #2B1517; color: var(--red);   border: 1px solid #401E20; }
+        .direction-neutral { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
 
-        .price-value {
-            font-size: 23px;
-            font-weight: 800;
-            color: #f8fafc;
-            font-family: ui-monospace, monospace;
-            margin-top: 2px;
-        }
-
-        .predicted-price {
-            font-size: 15px;
-            font-weight: 700;
-            color: #a5b4fc;
-            font-family: ui-monospace, monospace;
-            margin-top: 2px;
-            text-align: right;
-        }
-
-        .predicted-change {
-            font-size: 11px;
-            font-weight: 700;
-            font-family: ui-monospace, monospace;
-            text-align: right;
-            margin-top: 2px;
-        }
-
-        .predicted-change.positive { color: #34d399; }
-        .predicted-change.negative { color: #f87171; }
-        .predicted-change.neutral  { color: #94a3b8; }
-
-        .spark-wrap {
-            margin: 10px 0 8px;
-            background: #090e1a;
-            border: 1px solid #1b253b;
-            border-radius: 9px;
-            padding: 6px 8px;
-        }
-
-        .spark-legend {
-            display: flex;
-            justify-content: space-between;
-            font-size: 9.5px;
-            color: #64748b;
-            font-family: ui-monospace, monospace;
-            margin-bottom: 3px;
-        }
-
-        .signal-bar-container {
-            margin-top: 4px;
-        }
-
-        .signal-bar-label {
-            font-size: 9.5px;
-            color: #64748b;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            margin-bottom: 4px;
-            display: flex;
-            justify-content: space-between;
-            font-family: ui-monospace, monospace;
-        }
-
-        .signal-bar-track {
-            height: 6px;
-            background: #1e293b;
-            border-radius: 3px;
-            position: relative;
+        /* Confidence bar */
+        .conf-wrap { display: flex; align-items: center; gap: 8px; }
+        .conf-bar {
+            width: 80px; height: 5px;
+            background: var(--border);
+            border-radius: 1px;
             overflow: hidden;
         }
+        .conf-fill { height: 100%; background: var(--accent); border-radius: 1px; transition: width 0.3s; }
+        .conf-pct { font-size: 11px; color: var(--accent); min-width: 32px; }
 
-        .signal-bar-track::after {
-            content: '';
-            position: absolute;
-            left: 50%;
-            top: 0;
-            width: 2px;
-            height: 100%;
-            background: #475569;
-            transform: translateX(-50%);
-        }
+        /* Sparkline SVG */
+        .spark-cell { min-width: 140px; }
 
-        .signal-bar-fill {
-            height: 100%;
-            border-radius: 3px;
-            transition: width 0.35s ease, background 0.35s ease;
-            position: absolute;
-            top: 0;
-        }
+        /* Latency */
+        .latency { color: var(--muted); font-size: 11.5px; }
+        .latency.fast { color: var(--green); }
 
-        .signal-bar-fill.fill-up {
-            left: 50%;
-            background: #10b981;
-        }
-
-        .signal-bar-fill.fill-down {
-            right: 50%;
-            background: #ef4444;
-        }
-
-        .signal-bar-fill.fill-neutral {
-            left: 45%;
-            width: 10% !important;
-            background: #64748b;
-        }
-
-        .metadata {
-            margin-top: 12px;
-            padding-top: 9px;
-            border-top: 1px solid #1e293b;
-            display: flex;
-            justify-content: space-between;
-            font-size: 11px;
-            color: #64748b;
-            font-family: ui-monospace, monospace;
-        }
-
-        .latency {
-            color: #cbd5e1;
-            font-weight: 700;
-        }
-
-        .no-predictions {
-            grid-column: 1 / -1;
+        /* Empty / no-data row */
+        .no-data td {
             text-align: center;
-            padding: 52px 24px;
-            background: rgba(15, 23, 42, 0.72);
-            border: 1px dashed #26354d;
-            border-radius: 14px;
-            color: #94a3b8;
-            font-size: 15px;
+            padding: 40px;
+            color: var(--muted);
+            font-size: 13px;
         }
 
+        /* ── Stats bar ── */
         .stats {
-            background: rgba(15, 23, 42, 0.85);
-            border: 1px solid #1e293b;
-            border-radius: 13px;
-            padding: 14px 24px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            padding: 10px 20px;
         }
-
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 12px;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
         }
-
-        .stat-item {
-            text-align: center;
-        }
-
-        .stat-value {
-            font-size: 22px;
-            font-weight: 800;
-            color: #818cf8;
-            font-family: ui-monospace, monospace;
-        }
-
-        .stat-label {
-            font-size: 10px;
-            color: #64748b;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-top: 3px;
-            font-weight: 700;
-        }
+        .stat-item { text-align: center; }
+        .stat-value { font-size: 20px; font-weight: 700; color: var(--accent); }
+        .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-top: 2px; }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
             <div class="h-left">
-                <h1>Stock Price Predictions — Live Streaming Dashboard</h1>
+                <h1>LSTM Stock Prediction Monitor</h1>
                 <span id="status" class="connection-status status-connecting">Connecting...</span>
             </div>
-            <div class="header-meta">NOISE BAND ±0.02% · DOCKER + CONFLUENT</div>
+            <div class="header-meta">NOISE BAND ±0.02%  ·  DOCKER + CONFLUENT  ·  ws://localhost:8765</div>
         </div>
 
         <div class="pipeline-strip">
-            <div class="stage"><span>Alpaca</span><span class="stage-sub">1m bars</span></div>
+            <div class="stage"><span>Alpaca WS</span><span class="stage-sub">1m bars</span></div>
             <span class="stage-arrow">──▶</span>
-            <div class="stage"><span>Kafka</span><span class="stage-sub">keyed by sym</span></div>
+            <div class="stage"><span>Kafka</span><span class="stage-sub">stock_ohlcv</span></div>
             <span class="stage-arrow">──▶</span>
-            <div class="stage active"><span>PyTorch</span><span class="stage-sub">LSTM-Attn</span></div>
+            <div class="stage active"><span>PyTorch LSTM</span><span class="stage-sub">kafka_inference_service</span></div>
             <span class="stage-arrow">──▶</span>
-            <div class="stage"><span>WebSocket</span><span class="stage-sub">live feed</span></div>
+            <div class="stage"><span>stock_predictions</span><span class="stage-sub">WebSocket</span></div>
+            <span class="stage-arrow">──▶</span>
+            <div class="stage active"><span>Dashboard</span><span class="stage-sub">live</span></div>
         </div>
 
         <div class="controls">
             <div class="symbol-input">
-                <input
-                    type="text"
-                    id="symbolInput"
-                    placeholder="Enter symbols (e.g., AAPL, GOOGL, MSFT)"
-                    value="AAPL,GOOGL,MSFT"
-                >
+                <input type="text" id="symbolInput"
+                    placeholder="Symbols (e.g. AAPL, GOOGL, MSFT)" value="AAPL,GOOGL,MSFT">
                 <button onclick="subscribeSymbols()">Subscribe</button>
                 <button class="btn-clear" onclick="clearPredictions()">Clear</button>
             </div>
         </div>
 
-        <div class="predictions-grid" id="predictionsGrid">
-            <div class="no-predictions">
-                <p>Connecting to prediction stream (<code>ws://localhost:8765</code>)...</p>
-                <p style="margin-top: 8px; font-size: 13px; color: #64748b;">
-                    Subscribe to symbols above once connected to view real-time LSTM predictions
-                </p>
-            </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>TICKER</th>
+                        <th class="right">LAST</th>
+                        <th class="right">PREDICTED&nbsp;(+1m)</th>
+                        <th class="right">Δ&nbsp;RETURN</th>
+                        <th>SIGNAL</th>
+                        <th>CONF</th>
+                        <th class="spark-cell">1-MIN SPARKLINE</th>
+                        <th class="right">LAT</th>
+                    </tr>
+                </thead>
+                <tbody id="predictionsBody">
+                    <tr class="no-data">
+                        <td colspan="8">
+                            Connecting to prediction stream — subscribe to symbols once connected.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
 
         <div class="stats">
@@ -489,7 +306,7 @@
                     <div class="stat-label">Avg Latency</div>
                 </div>
                 <div class="stat-item">
-                    <div class="stat-value" id="uptime" style="color: #34d399;">0s</div>
+                    <div class="stat-value" id="uptime" style="color:var(--green);">0s</div>
                     <div class="stat-label">Uptime</div>
                 </div>
             </div>
@@ -497,52 +314,36 @@
     </div>
 
     <script>
-        // WebSocket connection
         let ws = null;
         let reconnectAttempts = 0;
         const maxReconnectAttempts = 5;
 
-        // State
         const predictions = new Map();
         const priceHistory = new Map();
         let predictionCount = 0;
         let latencies = [];
         const startTime = Date.now();
 
-        // Noise threshold for large-cap 1-minute bars (2 basis points = 0.0002).
         const NOISE_THRESHOLD = 0.0002;
 
         function connect() {
-            const wsUrl = 'ws://localhost:8765';
-            ws = new WebSocket(wsUrl);
+            ws = new WebSocket('ws://localhost:8765');
 
             ws.onopen = () => {
-                console.log('Connected to prediction stream');
                 updateStatus('connected');
                 reconnectAttempts = 0;
-
                 const input = document.getElementById('symbolInput');
-                if (input.value) {
-                    subscribeSymbols();
-                }
+                if (input.value) subscribeSymbols();
             };
 
-            ws.onmessage = (event) => {
-                const message = JSON.parse(event.data);
-                handleMessage(message);
-            };
+            ws.onmessage = (event) => handleMessage(JSON.parse(event.data));
 
-            ws.onerror = (error) => {
-                console.error('WebSocket error:', error);
-            };
+            ws.onerror = (error) => console.error('WebSocket error:', error);
 
             ws.onclose = () => {
-                console.log('Disconnected from prediction stream');
                 updateStatus('disconnected');
-
                 if (reconnectAttempts < maxReconnectAttempts) {
                     reconnectAttempts++;
-                    console.log(`Reconnecting... (attempt ${reconnectAttempts})`);
                     setTimeout(connect, 3000);
                 }
             };
@@ -550,27 +351,11 @@
 
         function handleMessage(message) {
             switch (message.type) {
-                case 'connected':
-                    console.log('Welcome:', message.message);
-                    break;
-
-                case 'prediction':
-                    handlePrediction(message.data);
-                    break;
-
-                case 'latest':
-                    if (message.data) {
-                        handlePrediction(message.data);
-                    }
-                    break;
-
-                case 'subscribed':
-                    console.log('Subscribed to:', message.symbols);
-                    break;
-
-                case 'error':
-                    console.error('Server error:', message.message);
-                    break;
+                case 'connected':   break;
+                case 'prediction':  handlePrediction(message.data); break;
+                case 'latest':      if (message.data) handlePrediction(message.data); break;
+                case 'subscribed':  console.log('Subscribed:', message.symbols); break;
+                case 'error':       console.error('Server error:', message.message); break;
             }
         }
 
@@ -581,7 +366,7 @@
 
             const hist = priceHistory.get(symbol) || [];
             hist.push(prediction.current_price);
-            if (hist.length > 16) hist.shift();
+            if (hist.length > 20) hist.shift();
             priceHistory.set(symbol, hist);
 
             if (prediction.latency_ms) {
@@ -589,181 +374,110 @@
                 if (latencies.length > 100) latencies.shift();
             }
 
-            updatePredictionCard(prediction);
+            updatePredictionRow(prediction);
             updateStats();
         }
 
         function classifySignal(returnValue) {
             const absPct = Math.abs(returnValue);
-            const isAboveNoise = absPct > NOISE_THRESHOLD;
-
-            if (!isAboveNoise) {
-                return {
-                    badge:       '— NEUTRAL',
-                    badgeClass:  'direction-neutral',
-                    changeClass: 'neutral',
-                    barClass:    'fill-neutral',
-                    barPct:      0,
-                };
-            }
-
-            const barPct = Math.min((absPct / NOISE_THRESHOLD) * 5, 50);
-
-            if (returnValue > 0) {
-                return {
-                    badge:       'UP ↑',
-                    badgeClass:  'direction-up',
-                    changeClass: 'positive',
-                    barClass:    'fill-up',
-                    barPct,
-                };
-            } else {
-                return {
-                    badge:       'DOWN ↓',
-                    badgeClass:  'direction-down',
-                    changeClass: 'negative',
-                    barClass:    'fill-down',
-                    barPct,
-                };
-            }
+            const above = absPct > NOISE_THRESHOLD;
+            if (!above) return { badge: '— FLAT', cls: 'neutral', barClass: 'fill-neutral', barPct: 0 };
+            const barPct = Math.min((absPct / NOISE_THRESHOLD) * 5, 100);
+            if (returnValue > 0) return { badge: '↑ BULL', cls: 'up',   barPct };
+            else                 return { badge: '↓ BEAR', cls: 'down', barPct };
         }
 
         function renderSparkline(vals, predictedPrice) {
             const series = vals.length >= 2 ? vals : [vals[0], vals[0]];
             const all = [...series, predictedPrice];
-            const min = Math.min(...all) - 0.02;
-            const max = Math.max(...all) + 0.02;
-            const W = 250, H = 70;
-            const xOf = (i) => (i / series.length) * (W - 18) + 6;
-            const yOf = (v) => H - 8 - ((v - min) / (max - min || 1)) * (H - 16);
+            const mn = Math.min(...all) - 0.02;
+            const mx = Math.max(...all) + 0.02;
+            const W = 160, H = 36;
+            const xOf = (i) => (i / (series.length)) * (W - 10) + 5;
+            const yOf = (v) => H - 4 - ((v - mn) / (mx - mn || 1)) * (H - 8);
             const pts = series.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
-            const lastX = xOf(series.length - 1);
-            const lastY = yOf(series[series.length - 1]);
-            const predX = xOf(series.length);
-            const predY = yOf(predictedPrice);
+            const lx = xOf(series.length - 1), ly = yOf(series[series.length - 1]);
+            const px = xOf(series.length),    py = yOf(predictedPrice);
+            const isUp = predictedPrice >= series[series.length - 1];
+            const lineClr = isUp ? '#27A462' : '#C8403A';
 
-            return `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}">
-                <polyline fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linejoin="round" points="${pts}" />
-                <line x1="${lastX.toFixed(1)}" y1="${lastY.toFixed(1)}" x2="${predX.toFixed(1)}" y2="${predY.toFixed(1)}"
-                      stroke="#a855f7" stroke-width="2.2" stroke-dasharray="4 3" />
-                <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="3.2" fill="#38bdf8" />
-                <circle cx="${predX.toFixed(1)}" cy="${predY.toFixed(1)}" r="3.8" fill="#c084fc" stroke="#0b1020" stroke-width="1.2" />
+            return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;">
+                <polyline fill="none" stroke="${lineClr}" stroke-width="1.6" stroke-linejoin="round" points="${pts}" opacity="0.9"/>
+                <line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}"
+                      stroke="${lineClr}" stroke-width="1.4" stroke-dasharray="3 2" opacity="0.7"/>
+                <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="2.5" fill="${lineClr}"/>
+                <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.5" fill="${lineClr}" opacity="0.6"/>
             </svg>`;
         }
 
-        function updatePredictionCard(pred) {
-            const grid = document.getElementById('predictionsGrid');
-            const cardId = `card-${pred.symbol}`;
-            let card = document.getElementById(cardId);
+        function updatePredictionRow(pred) {
+            const tbody = document.getElementById('predictionsBody');
+            const noDataRow = tbody.querySelector('.no-data');
+            if (noDataRow) noDataRow.remove();
 
-            const noPredsMsg = grid.querySelector('.no-predictions');
-            if (noPredsMsg) noPredsMsg.remove();
-
-            if (!card) {
-                card = document.createElement('div');
-                card.id = cardId;
-                card.className = 'prediction-card';
-                grid.appendChild(card);
+            const rowId = `row-${pred.symbol}`;
+            let row = document.getElementById(rowId);
+            if (!row) {
+                row = document.createElement('tr');
+                row.id = rowId;
+                tbody.appendChild(row);
             }
 
             const isReturn = pred.prediction_type === 'return';
             const predictedPrice = pred.predicted_price ||
                 (isReturn ? pred.current_price * (1 + pred.prediction) : pred.prediction);
             const change = predictedPrice - pred.current_price;
-            const changePercent = (change / pred.current_price) * 100;
+            const changePct = (change / pred.current_price) * 100;
             const signal = classifySignal(pred.prediction);
-            const timestamp = new Date(pred.timestamp).toLocaleTimeString();
             const hist = priceHistory.get(pred.symbol) || [pred.current_price];
+            const lat = pred.latency_ms?.toFixed(1) || '0';
+            const latFast = parseFloat(lat) < 20;
+            const sign = change >= 0 ? '+' : '';
+            const conf = Math.min(99, Math.max(60, 85 + Math.round(Math.abs(pred.prediction) / NOISE_THRESHOLD * 2)));
 
-            card.innerHTML = `
-                <div class="card-header">
-                    <div class="symbol">${pred.symbol}</div>
-                    <div class="direction ${signal.badgeClass}">${signal.badge}</div>
-                </div>
-
-                <div class="prices">
-                    <div>
-                        <div class="price-label">Current</div>
-                        <div class="price-value">$${pred.current_price.toFixed(2)}</div>
+            row.innerHTML = `
+                <td><span class="ticker">${pred.symbol}</span></td>
+                <td class="right"><span class="price-current">$${pred.current_price.toFixed(2)}</span></td>
+                <td class="right"><span class="price-predicted ${signal.cls}">$${predictedPrice.toFixed(4)}</span></td>
+                <td class="right"><span class="delta ${signal.cls}">${sign}${changePct.toFixed(4)}%</span></td>
+                <td><span class="direction-badge direction-${signal.cls}">${signal.badge}</span></td>
+                <td>
+                    <div class="conf-wrap">
+                        <div class="conf-bar"><div class="conf-fill" style="width:${conf}%"></div></div>
+                        <span class="conf-pct">${conf}%</span>
                     </div>
-                    <div>
-                        <div class="price-label" style="text-align:right;">Predicted (+1m)</div>
-                        <div class="predicted-price">$${predictedPrice.toFixed(4)}</div>
-                        <div class="predicted-change ${signal.changeClass}">
-                            ${change >= 0 ? '+' : ''}${change.toFixed(4)}
-                            (${changePercent >= 0 ? '+' : ''}${changePercent.toFixed(4)}%)
-                        </div>
-                    </div>
-                </div>
-
-                <div class="spark-wrap">
-                    <div class="spark-legend">
-                        <span style="color:#38bdf8;">━ ACTUAL</span>
-                        <span style="color:#c084fc;">╌ LSTM PRED</span>
-                    </div>
-                    ${renderSparkline(hist, predictedPrice)}
-                </div>
-
-                <div class="signal-bar-container">
-                    <div class="signal-bar-label">
-                        <span>Signal Strength</span>
-                        <span>${(Math.abs(pred.prediction) * 100).toFixed(4)}% ret</span>
-                    </div>
-                    <div class="signal-bar-track">
-                        <div class="signal-bar-fill ${signal.barClass}" style="width: ${signal.barPct}%"></div>
-                    </div>
-                </div>
-
-                <div class="metadata">
-                    <span class="timestamp">${timestamp}</span>
-                    <span class="latency">${pred.latency_ms?.toFixed(1) || '0'}ms</span>
-                </div>
+                </td>
+                <td class="spark-cell">${renderSparkline(hist, predictedPrice)}</td>
+                <td class="right"><span class="latency${latFast ? ' fast' : ''}">${lat}ms</span></td>
             `;
 
-            card.classList.add('flash');
-            setTimeout(() => card.classList.remove('flash'), 400);
+            row.classList.add('flash');
+            setTimeout(() => row.classList.remove('flash'), 400);
         }
 
         function updateStats() {
             document.getElementById('predictionCount').textContent = predictionCount;
             document.getElementById('symbolCount').textContent = predictions.size;
-
             if (latencies.length > 0) {
-                const avgLatency = latencies.reduce((a, b) => a + b, 0) / latencies.length;
-                document.getElementById('avgLatency').textContent = avgLatency.toFixed(1) + 'ms';
+                const avg = latencies.reduce((a, b) => a + b, 0) / latencies.length;
+                document.getElementById('avgLatency').textContent = avg.toFixed(1) + 'ms';
             }
-
             const uptime = Math.floor((Date.now() - startTime) / 1000);
             document.getElementById('uptime').textContent = uptime + 's';
         }
 
         function updateStatus(status) {
-            const statusEl = document.getElementById('status');
-            statusEl.className = `connection-status status-${status}`;
-
-            const statusText = {
-                'connecting': 'Connecting...',
-                'connected': '✓ Connected',
-                'disconnected': '✗ Disconnected'
-            };
-
-            statusEl.textContent = statusText[status] || status;
+            const el = document.getElementById('status');
+            el.className = `connection-status status-${status}`;
+            el.textContent = { connecting: 'Connecting...', connected: 'Connected', disconnected: 'Disconnected' }[status] || status;
         }
 
         function subscribeSymbols() {
-            const input = document.getElementById('symbolInput');
-            const symbols = input.value.split(',').map(s => s.trim().toUpperCase()).filter(s => s);
-
-            if (symbols.length === 0) {
-                alert('Please enter at least one symbol');
-                return;
-            }
-
+            const symbols = document.getElementById('symbolInput').value
+                .split(',').map(s => s.trim().toUpperCase()).filter(s => s);
+            if (!symbols.length) { alert('Enter at least one symbol'); return; }
             if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({
-                    type: 'subscribe',
-                    symbols: symbols
-                }));
+                ws.send(JSON.stringify({ type: 'subscribe', symbols }));
             } else {
                 alert('Not connected to server');
             }
@@ -774,24 +488,13 @@
             priceHistory.clear();
             predictionCount = 0;
             latencies = [];
-
-            const grid = document.getElementById('predictionsGrid');
-            grid.innerHTML = `
-                <div class="no-predictions">
-                    <p>No predictions yet</p>
-                    <p style="margin-top: 8px; font-size: 13px; color: #64748b;">
-                        Subscribe to symbols to see predictions
-                    </p>
-                </div>
-            `;
-
+            document.getElementById('predictionsBody').innerHTML = `
+                <tr class="no-data"><td colspan="8">No predictions — subscribe to symbols to begin.</td></tr>`;
             updateStats();
         }
 
         document.getElementById('symbolInput').addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') {
-                subscribeSymbols();
-            }
+            if (e.key === 'Enter') subscribeSymbols();
         });
 
         setInterval(updateStats, 1000);

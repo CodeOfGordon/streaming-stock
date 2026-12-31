@@ -4,7 +4,7 @@ In this project, I'm building a real-time stock prediction dashboard utilizing K
 
 In terms of the model, I will be using LSTM model for its ability to work well with times series data considering its long and short term memory cells.
 
-![LSTM Streaming Stock Prediction Dashboard](assets/streaming_stock.gif)
+![LSTM Stock Prediction Monitor — Kafka · PyTorch · Alpaca](assets/streaming_stock.gif)
 
 ## TODO:
 
